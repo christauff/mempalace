@@ -88,6 +88,7 @@ def cmd_mine(args):
             agent=args.agent,
             limit=args.limit,
             dry_run=args.dry_run,
+            no_recurse=getattr(args, "no_recurse", False),
         )
 
 
@@ -302,6 +303,12 @@ def main():
         choices=["exchange", "general"],
         default="exchange",
         help="Extraction strategy for convos mode: 'exchange' (default) or 'general' (5 memory types)",
+    )
+    p_mine.add_argument(
+        "--no-recurse",
+        action="store_true",
+        dest="no_recurse",
+        help="Only mine top-level files (don't recurse into subdirectories)",
     )
 
     # search
