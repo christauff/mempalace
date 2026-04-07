@@ -17,6 +17,7 @@ Tools (write):
   mempalace_delete_drawer   — remove a drawer by ID
 """
 
+import os
 import sys
 import json
 import logging
@@ -686,6 +687,19 @@ TOOLS = {
         "handler": tool_diary_read,
     },
 }
+
+# Read-only mode: strip write tools when MEMPALACE_READONLY=1
+if os.environ.get("MEMPALACE_READONLY"):
+    _WRITE_TOOLS = [
+        "mempalace_add_drawer",
+        "mempalace_delete_drawer",
+        "mempalace_diary_write",
+        "mempalace_kg_add",
+        "mempalace_kg_invalidate",
+    ]
+    for _t in _WRITE_TOOLS:
+        TOOLS.pop(_t, None)
+    logger.info("MEMPALACE_READONLY=1: write tools stripped (%d tools remaining)", len(TOOLS))
 
 
 def handle_request(request):

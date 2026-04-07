@@ -132,6 +132,16 @@ def detect_room(filepath: Path, content: str, rooms: list, project_path: Path) -
 # =============================================================================
 
 
+def strip_frontmatter(content: str) -> str:
+    """Remove YAML frontmatter (--- ... ---) from content before embedding."""
+    if not content or not content.startswith("---"):
+        return content
+    end = content.find("---", 3)
+    if end == -1:
+        return content
+    return content[end + 3:].strip()
+
+
 def chunk_text(content: str, source_file: str) -> list:
     """
     Split content into drawer-sized chunks.
@@ -255,8 +265,12 @@ def process_file(
     if len(content) < MIN_CHUNK_SIZE:
         return 0
 
+    # Strip YAML frontmatter before embedding (keeps room detection on full content)
     room = detect_room(filepath, content, rooms, project_path)
-    chunks = chunk_text(content, source_file)
+    content_for_embedding = strip_frontmatter(content)
+    if len(content_for_embedding) < MIN_CHUNK_SIZE:
+        return 0
+    chunks = chunk_text(content_for_embedding, source_file)
 
     if dry_run:
         print(f"    [DRY RUN] {filepath.name} → room:{room} ({len(chunks)} drawers)")
@@ -284,10 +298,20 @@ def process_file(
 # =============================================================================
 
 
-def scan_project(project_dir: str) -> list:
-    """Return list of all readable file paths."""
+def scan_project(project_dir: str, no_recurse: bool = False) -> list:
+    """Return list of all readable file paths. If no_recurse, only top-level."""
     project_path = Path(project_dir).expanduser().resolve()
     files = []
+    if no_recurse:
+        for filepath in project_path.iterdir():
+            if filepath.is_file() and filepath.suffix.lower() in READABLE_EXTENSIONS:
+                if filepath.name not in (
+                    "mempalace.yaml", "mempalace.yml", "mempal.yaml", "mempal.yml",
+                    ".gitignore", "package-lock.json",
+                ):
+                    files.append(filepath)
+        return files
+
     for root, dirs, filenames in os.walk(project_path):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for filename in filenames:
@@ -319,6 +343,7 @@ def mine(
     agent: str = "mempalace",
     limit: int = 0,
     dry_run: bool = False,
+    no_recurse: bool = False,
 ):
     """Mine a project directory into the palace."""
 
@@ -328,7 +353,7 @@ def mine(
     wing = wing_override or config["wing"]
     rooms = config.get("rooms", [{"name": "general", "description": "All project files"}])
 
-    files = scan_project(project_dir)
+    files = scan_project(project_dir, no_recurse=no_recurse)
     if limit > 0:
         files = files[:limit]
 
